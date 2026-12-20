@@ -23,7 +23,6 @@ from rich.live import Live
 
 from src.config import (
     DEFAULT_LANGUAGE,
-    DOWNLOAD_QUALITIES,
     HTTP_STATUS_OK,
     parse_arguments,
 )
@@ -64,9 +63,11 @@ def download_episode(
             scraper = prepare_cloudscraper_session()
             response = None
 
-            for quality in DOWNLOAD_QUALITIES:
+            # Fallback through qualities, including legacy resolutions (576p, 240p) and the direct download link
+            for quality in (1080, 720, 576, 480, 360, 240, None):
+                url = f"{download_link}?quality={quality}" if quality else download_link
                 download_response = scraper.get(
-                    f"{download_link}?quality={quality}",
+                    url,
                     stream=True,
                     headers=headers,
                     timeout=20,
@@ -84,7 +85,7 @@ def download_episode(
                 download_response.close()
 
             if response is None:
-                pass
+                raise requests.RequestException("No valid video stream found for any quality.")
 
         except requests.RequestException as req_err:
             logging.warning(
